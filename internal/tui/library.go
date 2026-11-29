@@ -416,8 +416,8 @@ func (a *App) llamaReady() bool {
 	switch {
 	case !a.hwKnown:
 		a.say("Still looking for llama.cpp, try again in a moment")
-	case !a.hw.Installed:
-		a.complain("llama.cpp isn't installed: sudo pacman -S llama-cpp ggml-vulkan")
+	case !a.hw.Installed():
+		a.complain("llama.cpp isn't found, %s opens Doctor", a.keys.Label("view-doctor"))
 	default:
 		return true
 	}

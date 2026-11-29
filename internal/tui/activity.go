@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"loom/internal/llama"
+	"loom/internal/platform"
 	"loom/internal/units"
 )
 
@@ -185,7 +186,12 @@ func serverRow(a *App, tb table, s *llama.Instance, sel bool) string {
 }
 
 func (a *App) openBrowser(url string) {
-	cmd := exec.Command("xdg-open", url)
+	open := platform.Browser.Find()
+	if len(open) == 0 {
+		a.complain("Couldn't open the browser. %s", platform.Browser.Install)
+		return
+	}
+	cmd := exec.Command(open[0][0], append(open[0][1:], url)...)
 	if a.failed(cmd.Start(), "Couldn't open the browser") {
 		return
 	}

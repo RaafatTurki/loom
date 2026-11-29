@@ -277,8 +277,8 @@ func run(st *store.Store, hub *hf.Client, profiles *llama.Profiles, args []strin
 		}
 	}
 	h := hw.Detect()
-	if !h.Installed {
-		return fmt.Errorf("llama.cpp isn't installed: sudo pacman -S llama-cpp ggml-vulkan")
+	if !h.Installed() {
+		return fmt.Errorf("llama.cpp isn't found. %s", hw.InstallHelp)
 	}
 	env := llama.Env{Model: m, HW: h, Limits: lim}
 	cfg := profiles.Get(env)

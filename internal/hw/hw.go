@@ -5,10 +5,13 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"loom/internal/platform"
 )
 
 const GiB = 1 << 30
@@ -29,11 +32,14 @@ func (d Device) Short() string {
 }
 
 type Hardware struct {
-	Installed bool
-	Version   string
-	Devices   []Device
-	RAM       int64
+	Server  string
+	CLI     string
+	Version string
+	Devices []Device
+	RAM     int64
 }
+
+func (h Hardware) Installed() bool { return h.Server != "" }
 
 func (h Hardware) Primary() (Device, bool) {
 	if len(h.Devices) == 0 {
@@ -57,21 +63,32 @@ var (
 	versionRe = regexp.MustCompile(`build (\d+)`)
 )
 
+const InstallHelp = "Install llama.cpp (https://github.com/ggml-org/llama.cpp#quick-start), or set $LOOM_LLAMA to the folder that holds llama-server."
+
+func Llama(name string) string {
+	if dir := os.Getenv("LOOM_LLAMA"); dir != "" {
+		return filepath.Join(dir, name)
+	}
+	return name
+}
+
 func Detect() Hardware {
-	h := Hardware{RAM: availableRAM()}
-	if _, err := exec.LookPath("llama-server"); err != nil {
+	h := Hardware{RAM: platform.AvailableRAM()}
+	h.CLI, _ = exec.LookPath(Llama("llama-cli"))
+	server, err := exec.LookPath(Llama("llama-server"))
+	if err != nil {
 		return h
 	}
-	h.Installed = true
+	h.Server = server
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	if out, err := exec.CommandContext(ctx, "llama-server", "--version").CombinedOutput(); err == nil || len(out) > 0 {
+	if out, err := exec.CommandContext(ctx, server, "--version").CombinedOutput(); err == nil || len(out) > 0 {
 		if m := versionRe.FindStringSubmatch(string(out)); m != nil {
 			h.Version = "b" + m[1]
 		}
 	}
-	out, _ := exec.CommandContext(ctx, "llama-server", "--list-devices").CombinedOutput()
+	out, _ := exec.CommandContext(ctx, server, "--list-devices").CombinedOutput()
 	sc := bufio.NewScanner(strings.NewReader(string(out)))
 	for sc.Scan() {
 		if m := deviceRe.FindStringSubmatch(sc.Text()); m != nil {
@@ -81,22 +98,4 @@ func Detect() Hardware {
 		}
 	}
 	return h
-}
-
-func availableRAM() int64 {
-	data, err := os.ReadFile("/proc/meminfo")
-	if err != nil {
-		return 0
-	}
-	for _, line := range strings.Split(string(data), "\n") {
-		if rest, ok := strings.CutPrefix(line, "MemAvailable:"); ok {
-			fields := strings.Fields(rest)
-			if len(fields) == 0 {
-				return 0
-			}
-			kb, _ := strconv.ParseInt(fields[0], 10, 64)
-			return kb << 10
-		}
-	}
-	return 0
 }

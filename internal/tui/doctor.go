@@ -3,15 +3,14 @@ package tui
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"loom/internal/hw"
 	"loom/internal/keys"
+	"loom/internal/platform"
 	"loom/internal/store"
 	"loom/internal/units"
 )
@@ -32,7 +31,8 @@ type check struct {
 }
 
 type env struct {
-	tools     map[string]string
+	clipboard [][]string
+	browser   [][]string
 	diskFree  int64
 	diskPath  string
 	writeable bool
@@ -40,16 +40,9 @@ type env struct {
 
 type envMsg env
 
-var probedTools = []string{"llama-server", "llama-cli", "xdg-open", "wl-copy", "xclip", "xsel"}
-
 func probeEnv(st *store.Store) tea.Cmd {
 	return func() tea.Msg {
-		e := env{tools: map[string]string{}}
-		for _, name := range probedTools {
-			if p, err := exec.LookPath(name); err == nil {
-				e.tools[name] = p
-			}
-		}
+		e := env{clipboard: platform.Clipboard.Find(), browser: platform.Browser.Find()}
 		e.diskPath = st.Root
 		dir := st.Root
 		for dir != "/" && dir != "." {
@@ -58,10 +51,7 @@ func probeEnv(st *store.Store) tea.Cmd {
 			}
 			dir = filepath.Dir(dir)
 		}
-		var s syscall.Statfs_t
-		if syscall.Statfs(dir, &s) == nil {
-			e.diskFree = int64(s.Bavail) * int64(s.Bsize)
-		}
+		e.diskFree = platform.DiskFree(dir)
 		if f, err := os.CreateTemp(dir, ".loom-doctor-*"); err == nil {
 			e.writeable = true
 			f.Close()
@@ -121,25 +111,25 @@ func (v *doctor) checks(a *App) []check {
 	switch {
 	case !a.hwKnown:
 		add(warn, "llama-server", "checking…", "")
-	case !a.hw.Installed:
-		add(fail, "llama-server", "not found", "Install llama.cpp: sudo pacman -S llama-cpp ggml-vulkan")
+	case !a.hw.Installed():
+		add(fail, "llama-server", "not found", hw.InstallHelp)
 	case a.hw.Version == "":
-		add(warn, "llama-server", home(v.env.tools["llama-server"]), "Found, but its version couldn't be read. Run `llama-server --version` to see why.")
+		add(warn, "llama-server", home(a.hw.Server), "Found, but its version couldn't be read. Run `llama-server --version` to see why.")
 	default:
-		add(good, "llama-server", "llama.cpp "+a.hw.Version+"  "+home(v.env.tools["llama-server"]), "")
+		add(good, "llama-server", "llama.cpp "+a.hw.Version+"  "+home(a.hw.Server), "")
 	}
 
-	if v.known {
-		if p, found := v.env.tools["llama-cli"]; found {
-			add(good, "llama-cli", home(p), "")
+	if a.hwKnown {
+		if a.hw.CLI != "" {
+			add(good, "llama-cli", home(a.hw.CLI), "")
 		} else {
-			add(warn, "llama-cli", "not found", "Terminal chat needs llama-cli, which ships with the llama.cpp package. Servers work without it.")
+			add(warn, "llama-cli", "not found", "Terminal chat needs llama-cli, which ships with llama.cpp. Servers work without it.")
 		}
 	}
 
-	if a.hwKnown && a.hw.Installed {
+	if a.hwKnown && a.hw.Installed() {
 		if len(a.hw.Devices) == 0 {
-			add(fail, "GPU", "none found", "llama.cpp sees no GPU, so everything runs on the CPU. Install a GPU backend (ggml-vulkan, or a ROCm/CUDA build) and check `llama-server --list-devices`.")
+			add(fail, "GPU", "none found", "llama.cpp sees no GPU, so everything runs on the CPU. Install a llama.cpp build with GPU support (Vulkan, CUDA, ROCm or Metal) and check `llama-server --list-devices`.")
 		}
 		for i, d := range a.hw.Devices {
 			name := "GPU"
@@ -200,23 +190,15 @@ func (v *doctor) checks(a *App) []check {
 	}
 
 	if v.known {
-		clipTool := ""
-		for _, name := range []string{"wl-copy", "xclip", "xsel"} {
-			if v.env.tools[name] != "" {
-				clipTool = name
-				break
+		helper := func(name string, h platform.Helper, found [][]string, without string) {
+			if len(found) > 0 {
+				add(good, name, found[0][0], "")
+			} else {
+				add(warn, name, "not found", without+" "+h.Install)
 			}
 		}
-		if clipTool != "" {
-			add(good, "Clipboard", clipTool, "")
-		} else {
-			add(warn, "Clipboard", "no clipboard tool", "Copying commands falls back to the terminal's own clipboard support, which not every terminal has. Install wl-clipboard or xclip.")
-		}
-		if v.env.tools["xdg-open"] == "" {
-			add(warn, "Browser", "xdg-open not found", "Opening a server in the browser won't work. Install xdg-utils.")
-		} else {
-			add(good, "Browser", "xdg-open found", "")
-		}
+		helper("Clipboard", platform.Clipboard, v.env.clipboard, "Copying commands falls back to the terminal's own clipboard support, which not every terminal has.")
+		helper("Browser", platform.Browser, v.env.browser, "Opening a server in the browser won't work.")
 	}
 
 	if len(a.warnings) > 0 {

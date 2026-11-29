@@ -38,7 +38,7 @@ func (c Command) Argv() []string {
 	return out
 }
 
-func (c Command) Line() string { return Shell(append([]string{c.Bin}, c.Argv()...)) }
+func (c Command) Line() string { return Shell(append([]string{hw.Llama(c.Bin)}, c.Argv()...)) }
 
 func Shell(words []string) string {
 	q := make([]string, len(words))

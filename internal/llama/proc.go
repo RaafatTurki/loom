@@ -10,9 +10,10 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
+	"loom/internal/hw"
+	"loom/internal/platform"
 	"loom/internal/store"
 )
 
@@ -73,9 +74,8 @@ func (i *Instance) LoadError() string {
 
 func Start(id int, e Env, cfg Config, cmd Command, port int) (*Instance, error) {
 	inst := &Instance{ID: id, Model: e.Model, Config: cfg, Command: cmd, Port: port, Started: time.Now(), exited: make(chan struct{})}
-	c := exec.Command(cmd.Bin, cmd.Argv()...)
-	c.Dir = cmd.Dir
-	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	c := cmd.command()
+	platform.OwnGroup(c)
 	pr, pw, err := os.Pipe()
 	if err != nil {
 		return nil, err
@@ -155,16 +155,8 @@ func (i *Instance) Stop() {
 		return
 	}
 	i.stop = true
-	pid := i.cmd.Process.Pid
 	i.mu.Unlock()
-	syscall.Kill(-pid, syscall.SIGTERM)
-	go func() {
-		select {
-		case <-i.exited:
-		case <-time.After(5 * time.Second):
-			syscall.Kill(-pid, syscall.SIGKILL)
-		}
-	}()
+	platform.Stop(i.cmd.Process, i.exited)
 }
 
 func (i *Instance) Alive() bool {
@@ -184,9 +176,14 @@ func FreePort(host string, want int) int {
 	return want
 }
 
-func (c Command) Exec() *exec.Cmd {
-	cmd := exec.Command(c.Bin, c.Argv()...)
+func (c Command) command() *exec.Cmd {
+	cmd := exec.Command(hw.Llama(c.Bin), c.Argv()...)
 	cmd.Dir = c.Dir
+	return cmd
+}
+
+func (c Command) Exec() *exec.Cmd {
+	cmd := c.command()
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	return cmd
 }
