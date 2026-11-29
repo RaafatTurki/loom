@@ -14,6 +14,29 @@
 Find, download and run local LLMs with [llama.cpp](https://github.com/ggml-org/llama.cpp), from a terminal
 interface that explains every flag it passes.
 
+<table>
+  <tr>
+    <td width="50%">
+      <img src="assets/screenshots/library.png" alt="Library view: downloaded models with GPU fit, and a download in progress">
+      <p><b>List</b> your models and downloads in one place.</p>
+    </td>
+    <td width="50%">
+      <img src="assets/screenshots/discover.png" alt="Discover view: GGUF models sorted by downloads">
+      <p><b>Discover</b> models from the Hugging Face</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="assets/screenshots/download.png" alt="Quant picker: each quant's size, GPU fit and notes">
+      <p><b>Download</b> the quant that fits</p>
+    </td>
+    <td width="50%">
+      <img src="assets/screenshots/run.png" alt="Activity view: a running server and its log">
+      <p><b>Run</b> it</p>
+    </td>
+  </tr>
+</table>
+
 ## Install
 
 ```
