@@ -5,11 +5,14 @@
   </picture>
 </p>
 
-![Go](https://img.shields.io/badge/Go-1.24+-00ADD8?logo=go&logoColor=white)
-![llama.cpp](https://img.shields.io/badge/runs%20on-llama.cpp-8A63D2)
-![Format](https://img.shields.io/badge/models-GGUF-2EA44F)
-![Platform](https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white)
-![TUI](https://img.shields.io/badge/TUI-Bubble%20Tea-FF5F87)
+<p align="center">
+  <img src="https://img.shields.io/badge/Go-1.24+-00ADD8?logo=go&logoColor=white" alt="Go">
+  <img src="https://img.shields.io/badge/runs%20on-llama.cpp-8A63D2" alt="llama.cpp">
+  <img src="https://img.shields.io/badge/models-GGUF-2EA44F" alt="Format">
+  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey" alt="Platform">
+  <img src="https://img.shields.io/aur/version/loom-cli-git?logo=archlinux&logoColor=white" alt="AUR">
+  <img src="https://img.shields.io/badge/TUI-Bubble%20Tea-FF5F87" alt="TUI">
+</p>
 
 Find, download and run local LLMs with [llama.cpp](https://github.com/ggml-org/llama.cpp), from a terminal
 interface that explains every flag it passes.
@@ -39,8 +42,20 @@ interface that explains every flag it passes.
 
 ## Install
 
+loom runs models with [llama.cpp](https://github.com/ggml-org/llama.cpp#quick-start), and any build of it works. It
+runs on the CPU out of the box. For a GPU, pick a build for it: Vulkan runs on most GPUs, CUDA and ROCm are made for
+NVIDIA and AMD, and macOS uses Metal.
+
+On Arch Linux, from the [AUR](https://aur.archlinux.org/packages/loom-cli-git). It pulls in llama.cpp; add a GPU
+backend such as `ggml-vulkan` (`paru -Ss ggml` lists them all):
+
+```sh
+paru -S loom-cli-git ggml-vulkan
 ```
-sudo pacman -S --needed llama-cpp ggml-vulkan
+
+From source, once llama.cpp is installed:
+
+```sh
 go install .
 ```
 
@@ -55,28 +70,30 @@ loom rm phi4           delete a model
 loom help run          options of a command
 ```
 
-## Interface
+## Gated Models
 
-Six views, switched with `←` `→`, `tab` or `1`-`6`. `?` lists all keys.
+Some models on Hugging Face are gated: you have to accept their terms before you can download them.
+loom marks them `GATED` in Discover and Library. To download one:
 
-| View     | What it does                                                                                                                         |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Library  | Downloaded models, and downloads in progress above them (`space` pauses or resumes), with GPU fit. `enter` runs, `i` details, `D` finds it on Discover, `u` updates it when the Hub has a newer version, `/` search. |
-| Discover | Search Hugging Face, see sizes, GPU fit and what you already have. `f` filters, `s` picks the sort, `S` flips its direction, `]` `[` turn the page.                                                              |
-| Activity | Running servers, with the selected server's log.                                                                       |
-| Doctor   | Health checks for llama.cpp, GPU, memory, disk and token. `r` rechecks.                                                              |
-| Profiles | Saved launch settings per model. `r` launches, `enter` edits, `e` renames.                                                           |
-| Config   | loom's own options: editor, key hints, warnings, network timeout, table columns. `d` resets.                                                         |
+1. Open the model's page on [huggingface.co](https://huggingface.co) and accept its terms.
+2. Create a [read token](https://huggingface.co/settings/tokens). For a fine-grained token, allow it to read public gated repos.
+3. Give loom the token in one of two ways:
 
-The launch sheet shows each choice next to the llama.cpp flag it produces. `s` saves its settings as a named profile, `p` loads one, and `loom run <model> --profile <name>` uses it. `E` edits the launch flags in your editor (changed or added lines become extra flags) (`$VISUAL`, `$EDITOR`, or set one in Config) in this terminal. `y` copies the llama.cpp command. Agent tools are off by default.
+```sh
+export HF_TOKEN=hf_...   # or
+hf auth login            # saves it to ~/.cache/huggingface/token ($HF_HOME/token if set)
+```
 
-## Configuration
+Doctor shows whether loom found a token. Without one, gated downloads are refused and public models still work.
 
-|                  |                                                                               |
-| ---------------- | ----------------------------------------------------------------------------- |
-| Models           | `~/.local/share/loom/models/` (or `$LOOM_MODELS`)                             |
-| Profiles         | `~/.config/loom/profiles.json`                                                |
-| Interface        | `~/.config/loom/config.json`, edited in the Config view                       |
-| Key bindings     | `~/.config/loom/keys.conf`, start from `loom keys > ~/.config/loom/keys.conf` |
-| Fish completions | `loom completion fish > ~/.config/fish/completions/loom.fish`                 |
-| Gated models     | set `HF_TOKEN`                                                                |
+## Environment
+
+| Variable           | What it does                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| `LOOM_LLAMA`       | Folder that holds `llama-server` and `llama-cli`, instead of finding them on `$PATH` |
+| `LOOM_MODELS`      | Models folder, instead of `$XDG_DATA_HOME/loom/models`                               |
+| `XDG_DATA_HOME`    | Base of the default models folder, `~/.local/share` when unset                       |
+| `XDG_CONFIG_HOME`  | Where profiles, config and key bindings live, `~/.config` when unset                 |
+| `HF_TOKEN`         | Hugging Face token, needed for gated models                                          |
+| `HF_HOME`          | Where to look for a token saved by `hf auth login`, besides `~/.cache/huggingface`   |
+| `VISUAL`, `EDITOR` | Editor that `E` opens, when Config doesn't set one                                   |
