@@ -14,88 +14,109 @@
   <img src="https://img.shields.io/badge/TUI-Bubble%20Tea-FF5F87" alt="TUI">
 </p>
 
-Find, download and run local LLMs with [llama.cpp](https://github.com/ggml-org/llama.cpp), from a terminal
-interface that explains every flag it passes.
+Find, download and run local LLMs with [llama.cpp](https://github.com/ggml-org/llama.cpp)
+
+<p align="center">
+  <img src="assets/demo.gif" alt="loom demo: launching a model from Library, watching it start in Activity, and picking a quant in Discover">
+</p>
+
+## Install
+
+loom expects to have [llama.cpp](https://github.com/ggml-org/llama.cpp#quick-start) already installed
+
+llama-cpp can run on the CPU but for better perforemance loading a model into your GPU is the way to go
+
+llama-
+
+> to run models on the GPU install the llama-cpp build for your GPU
+Vulkan runs on most GPUs, CUDA is NVIDIA specific, ROCm is AMD specific, macOS uses Metal.
+
+**Arch Linux**:
+```sh
+paru -S loom-cli-git ggml-vulkan
+# for better performance try to replace `ggml-vulkan` with `ggml-cuda`, `ggml-hip` .. etc
+```
+
+**From source**:
+```sh
+# clone and cd into this repo
+go install .
+```
+
+> Not on Arch? loom isn't packaged anywhere else yet, see [Contributing](#contributing).
+
+## Usage
+
+Run `loom` to open the interface. Press `?` in any view for keybinds cheatsheet.
 
 <table>
   <tr>
     <td width="50%">
       <img src="assets/screenshots/library.png" alt="Library view: downloaded models with GPU fit, and a download in progress">
-      <p><b>List</b> your models and downloads in one place.</p>
+      <p><b>Library</b>: where your models and downloads live</p>
     </td>
     <td width="50%">
       <img src="assets/screenshots/discover.png" alt="Discover view: GGUF models sorted by downloads">
-      <p><b>Discover</b> models from the Hugging Face</p>
+      <p><b>Discover</b>: to search, filter and sort GGUF models</p>
     </td>
   </tr>
   <tr>
     <td width="50%">
       <img src="assets/screenshots/download.png" alt="Quant picker: each quant's size, GPU fit and notes">
-      <p><b>Download</b> the quant that fits</p>
+      <p><b>Download</b>: pick a quant that fits</p>
     </td>
     <td width="50%">
       <img src="assets/screenshots/run.png" alt="Activity view: a running server and its log">
-      <p><b>Run</b> it</p>
+      <p><b>Activity</b>: currently running models</p>
     </td>
   </tr>
 </table>
 
-## Install
-
-loom runs models with [llama.cpp](https://github.com/ggml-org/llama.cpp#quick-start), and any build of it works. It
-runs on the CPU out of the box. For a GPU, pick a build for it: Vulkan runs on most GPUs, CUDA and ROCm are made for
-NVIDIA and AMD, and macOS uses Metal.
-
-On Arch Linux, from the [AUR](https://aur.archlinux.org/packages/loom-cli-git). It pulls in llama.cpp; add a GPU
-backend such as `ggml-vulkan` (`paru -Ss ggml` lists them all):
+Everything also works from the CLI:
 
 ```sh
-paru -S loom-cli-git ggml-vulkan
+loom                                # open the interface
+loom run phi4                       # start a model
+loom run qwen3-8b --profile fast    # start a model with a profile
+loom pull owner/repo                # download a model from Hugging Face
+loom ls                             # list downloaded models
+loom rm phi4                        # delete a model
+loom help run                       # options of a command
 ```
 
-From source, once llama.cpp is installed:
+### Profiles
 
-```sh
-go install .
-```
+Opening a model from Library shows the launch sheet: loom remembers every setting you last ran each model with
 
-## Use
+You may save a models settings as a **profile** for that model, A model can
+have as many profiles as you like, such as one for long context and one that runs fast.
 
-```
-loom                   open the interface
-loom run phi4          start a model, explaining each flag
-loom pull owner/repo   download from Hugging Face
-loom ls                list downloaded models
-loom rm phi4           delete a model
-loom help run          options of a command
-```
-
-## Gated Models
-
-Some models on Hugging Face are gated: you have to accept their terms before you can download them.
-loom marks them `GATED` in Discover and Library. To download one:
-
-1. Open the model's page on [huggingface.co](https://huggingface.co) and accept its terms.
-2. Create a [read token](https://huggingface.co/settings/tokens). For a fine-grained token, allow it to read public gated repos.
-3. Give loom the token in one of three ways:
-   - Run `hf auth login`. loom finds the token it saves in `~/.cache/huggingface` (or `$XDG_CACHE_HOME/huggingface`).
-   - Paste it into "Hugging Face token" in Config. It's saved to `creds.json` in loom's config folder, readable only by you.
-   - Set `$LOOM_HF_TOKEN`. This overrides the other two, and Config overrides `hf auth login`.
-
-Doctor shows whether loom found a token. Without one, gated downloads are refused and public models still work.
+The Profiles view lists them all, where you can manage them.
 
 
-## Environment
+### Gated models
+
+Some models on Hugging Face need you to accept their terms first.
+loom marks them `GATED`. To download one:
+
+- accept the terms on the model's page
+- give loom a [read token](https://huggingface.co/settings/tokens) in any of these ways:
+    - run `hf auth login`
+    - paste it into "Hugging Face token" in Config
+    - set `$LOOM_HF_TOKEN`
+
+Doctor shows whether a token is set.
+
+## Configuration
+
+Settings live in the Config view. Key bindings can be changed too: `loom keys` prints them in the format to save.
 
 | Variable           | What it does                                                                              |
 | ------------------ | ----------------------------------------------------------------------------------------- |
 | `LOOM_LLAMA`       | Folder that holds `llama-server` and `llama-cli`, instead of finding them on `$PATH`      |
-| `LOOM_MODELS`      | Models folder, instead of `loom/models` in the data folder (see below)                    |
+| `LOOM_MODELS`      | Models folder, instead of the default below                                               |
 | `LOOM_HF_TOKEN`    | Hugging Face token for gated models, instead of the one in Config or from `hf auth login` |
 | `VISUAL`, `EDITOR` | Linux only: editor that `E` opens, when Config doesn't set one                            |
-
-
-## Dirs
 
 | OS            | Config, profiles, key bindings       | Models                                      |
 | ------------- | ------------------------------------ | ------------------------------------------- |
@@ -103,8 +124,16 @@ Doctor shows whether loom found a token. Without one, gated downloads are refuse
 | macOS         | `~/Library/Application Support/loom` | `~/Library/Application Support/loom/models` |
 | Windows       | `%AppData%\loom`                     | `%LocalAppData%\loom\models`                |
 
+> loom is written and tested on Linux. macOS and Windows support is best effort, so reports from those platforms
+are especially welcome.
 
-## Cross Platform
+## Contributing
 
-Loom was written and tested on Linux.
-Mac and Windows support was implemented as best effort.
+Issues and pull requests are welcome, whether it's a bug, a missing feature, or a model loom gets wrong.
+
+> Packaging help is wanted too. loom is only on the AUR so far, and packages for Homebrew, Nix, Debian, Fedora, Scoop
+or anything else would be appreciated. Open an issue if you'd like to maintain one.
+
+## License
+
+[MIT](LICENSE)
