@@ -97,5 +97,19 @@ func Detect() Hardware {
 			h.Devices = append(h.Devices, Device{ID: m[1], Name: m[2], Total: total << 20, Free: free << 20})
 		}
 	}
+	h.Devices = dedicated(h.Devices, platform.CPU())
 	return h
+}
+
+func dedicated(devs []Device, cpu string) []Device {
+	var out []Device
+	for _, d := range devs {
+		if cpu == "" || !strings.HasPrefix(d.Name, cpu) {
+			out = append(out, d)
+		}
+	}
+	if len(out) == 0 {
+		return devs
+	}
+	return out
 }

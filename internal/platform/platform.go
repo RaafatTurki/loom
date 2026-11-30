@@ -3,7 +3,9 @@ package platform
 import (
 	"os/exec"
 	"runtime"
+	"strings"
 
+	"github.com/shirou/gopsutil/v4/cpu"
 	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/mem"
 )
@@ -45,6 +47,14 @@ func AvailableRAM() int64 {
 		return 0
 	}
 	return int64(m.Available)
+}
+
+func CPU() string {
+	c, err := cpu.Info()
+	if err != nil || len(c) == 0 {
+		return ""
+	}
+	return strings.TrimSpace(c[0].ModelName)
 }
 
 func DiskFree(dir string) int64 {
