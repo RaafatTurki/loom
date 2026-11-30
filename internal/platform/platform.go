@@ -1,7 +1,9 @@
 package platform
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -40,6 +42,27 @@ func helpers() (clipboard, browser Helper) {
 		},
 		Helper{Try: [][]string{{"xdg-open"}}, Install: "Install xdg-utils."}
 }
+
+func DataDir() string {
+	switch runtime.GOOS {
+	case "windows":
+		if d := os.Getenv("LocalAppData"); d != "" {
+			return d
+		}
+	case "darwin":
+		if d, err := os.UserConfigDir(); err == nil {
+			return d
+		}
+	default:
+		if d := os.Getenv("XDG_DATA_HOME"); d != "" {
+			return d
+		}
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".local", "share")
+}
+
+const EditFlags = runtime.GOOS == "linux"
 
 func AvailableRAM() int64 {
 	m, err := mem.VirtualMemory()

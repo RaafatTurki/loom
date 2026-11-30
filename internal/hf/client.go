@@ -24,16 +24,17 @@ const base = "https://huggingface.co"
 
 type Client struct {
 	http    *http.Client
-	token   string
+	token   atomic.Pointer[Token]
 	timeout atomic.Int64
 
 	mu   sync.Mutex
 	busy map[string]chan struct{}
 }
 
-func New(timeout time.Duration) *Client {
-	c := &Client{http: &http.Client{}, token: findToken(), busy: map[string]chan struct{}{}}
+func New(timeout time.Duration, saved string) *Client {
+	c := &Client{http: &http.Client{}, busy: map[string]chan struct{}{}}
 	c.SetTimeout(timeout)
+	c.SetToken(saved)
 	return c
 }
 
@@ -41,22 +42,44 @@ func (c *Client) SetTimeout(d time.Duration) { c.timeout.Store(int64(d)) }
 
 func (c *Client) Timeout() time.Duration { return time.Duration(c.timeout.Load()) }
 
-func (c *Client) HasToken() bool { return c.token != "" }
+type Token struct{ Value, Source string }
 
-func findToken() string {
-	if t := os.Getenv("HF_TOKEN"); t != "" {
-		return t
+func (c *Client) SetToken(saved string) {
+	t := Token{}
+	switch env := strings.TrimSpace(os.Getenv("LOOM_HF_TOKEN")); {
+	case env != "":
+		t = Token{env, "$LOOM_HF_TOKEN"}
+	case saved != "":
+		t = Token{saved, "Config"}
+	default:
+		if v := loginToken(); v != "" {
+			t = Token{v, "hf auth login"}
+		}
 	}
-	var paths []string
-	if dir := os.Getenv("HF_HOME"); dir != "" {
-		paths = append(paths, filepath.Join(dir, "token"))
+	c.token.Store(&t)
+}
+
+func (c *Client) Token() Token { return *c.token.Load() }
+
+func (c *Client) authorize(req *http.Request) {
+	if t := c.Token().Value; t != "" {
+		req.Header.Set("Authorization", "Bearer "+t)
+	}
+}
+
+func loginToken() string {
+	var dirs []string
+	if d := os.Getenv("XDG_CACHE_HOME"); d != "" {
+		dirs = append(dirs, filepath.Join(d, "huggingface"))
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		paths = append(paths, filepath.Join(home, ".cache", "huggingface", "token"))
+		dirs = append(dirs, filepath.Join(home, ".cache", "huggingface"), filepath.Join(home, ".huggingface"))
 	}
-	for _, p := range paths {
-		if b, err := os.ReadFile(p); err == nil {
-			return strings.TrimSpace(string(b))
+	for _, d := range dirs {
+		if b, err := os.ReadFile(filepath.Join(d, "token")); err == nil {
+			if t := strings.TrimSpace(string(b)); t != "" {
+				return t
+			}
 		}
 	}
 	return ""
@@ -88,9 +111,7 @@ func (c *Client) getPage(ctx context.Context, u string, out any) (string, error)
 	if err != nil {
 		return "", err
 	}
-	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
-	}
+	c.authorize(req)
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return "", err
@@ -113,7 +134,7 @@ func statusError(resp *http.Response) error {
 	case resp.StatusCode == http.StatusNotFound:
 		return fmt.Errorf("not found on Hugging Face")
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
-		return fmt.Errorf("gated or private: accept its terms on huggingface.co and set HF_TOKEN")
+		return fmt.Errorf("gated or private: accept its terms on huggingface.co and give loom a token (see Config)")
 	}
 	return fmt.Errorf("the Hub answered %s", resp.Status)
 }

@@ -1,6 +1,8 @@
 package config
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -27,8 +29,13 @@ type Config struct {
 	HideLibrary    []string `json:"hide_library_columns"`
 	HideDiscover   []string `json:"hide_discover_columns"`
 	Timeout        int      `json:"timeout_seconds"`
+	HFToken        string   `json:"-"`
 
 	path string
+}
+
+type creds struct {
+	HFToken string `json:"hf_token,omitempty"`
 }
 
 func Defaults() *Config {
@@ -37,9 +44,9 @@ func Defaults() *Config {
 
 // Reset puts every option back to its default and saves.
 func (c *Config) Reset() error {
-	path := c.path
+	path, token := c.path, c.HFToken
 	*c = *Defaults()
-	c.path = path
+	c.path, c.HFToken = path, token
 	return c.Save()
 }
 
@@ -47,6 +54,8 @@ func Path() string {
 	dir, _ := os.UserConfigDir()
 	return filepath.Join(dir, "loom", "config.json")
 }
+
+func CredsPath() string { return filepath.Join(filepath.Dir(Path()), "creds.json") }
 
 func Load() (*Config, error) {
 	c := Defaults()
@@ -56,6 +65,9 @@ func Load() (*Config, error) {
 		*c = *Defaults()
 		c.path = Path()
 	}
+	var cr creds
+	err = errors.Join(err, jsonfile.Read(CredsPath(), &cr))
+	c.HFToken = cr.HFToken
 	if c.GreenPercent < 1 || c.GreenPercent > 100 {
 		c.GreenPercent = Defaults().GreenPercent
 	}
@@ -71,10 +83,20 @@ func Load() (*Config, error) {
 	return c, err
 }
 
-func (c *Config) Save() error { return jsonfile.Write(c.path, c) }
+func (c *Config) Save() error {
+	return errors.Join(jsonfile.Write(c.path, c), c.saveCreds())
+}
 
-// EditorCmd returns the command that opens a file for editing: the configured
-// editor, else $VISUAL, else $EDITOR, else vi.
+func (c *Config) saveCreds() error {
+	if c.HFToken == "" {
+		if err := os.Remove(CredsPath()); !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	return jsonfile.Write(CredsPath(), creds{HFToken: c.HFToken})
+}
+
 func (c *Config) EditorCmd() []string {
 	for _, e := range []string{c.Editor, os.Getenv("VISUAL"), os.Getenv("EDITOR"), "vi"} {
 		if f := strings.Fields(e); len(f) > 0 {

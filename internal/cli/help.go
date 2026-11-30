@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
+	"loom/internal/keys"
 	"loom/internal/llama"
 )
 
@@ -136,7 +137,7 @@ func helpFor(cmd string) (string, bool) {
 		b.WriteString(head("loom pull <owner/repo[:QUANT]>", "Download a model from Hugging Face into loom's model folder."))
 		fmt.Fprintln(&b, hDim.Render("Without :QUANT it lists the quantizations, what fits your GPU, and the one loom recommends."))
 		b.WriteString(examples("loom pull unsloth/Qwen3-8B-GGUF", "loom pull unsloth/Qwen3-8B-GGUF:Q4_K_M"))
-		fmt.Fprint(&b, "\n", hDim.Render("Gated models need a token: set HF_TOKEN, or log in with `hf auth login`. Interrupted downloads resume."), "\n")
+		fmt.Fprint(&b, "\n", hDim.Render("Gated models need a token: log in with `hf auth login`, set one in Config, or set $LOOM_HF_TOKEN. Interrupted downloads resume."), "\n")
 	case "ls":
 		b.WriteString(head("loom ls", "List downloaded models with size, type, maximum context and whether they fit your GPU."))
 	case "rm":
@@ -144,7 +145,7 @@ func helpFor(cmd string) (string, bool) {
 		b.WriteString(section("Options", []helpRow{{"-y, --yes", "don't ask first"}}))
 	case "keys":
 		b.WriteString(head("loom keys", "Print every key binding in keys.conf format."))
-		b.WriteString(examples("loom keys > ~/.config/loom/keys.conf"))
+		b.WriteString(examples(fmt.Sprintf(`loom keys > "%s"`, keys.Path())))
 		fmt.Fprint(&b, "\n", hDim.Render("Edit a line to rebind (filter = f, ctrl+o), then restart loom. Missing lines keep their defaults."), "\n")
 	case "completion":
 		b.WriteString(head("loom completion fish", "Print the fish completions. Model names complete from what you have downloaded."))

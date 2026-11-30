@@ -77,23 +77,34 @@ loom marks them `GATED` in Discover and Library. To download one:
 
 1. Open the model's page on [huggingface.co](https://huggingface.co) and accept its terms.
 2. Create a [read token](https://huggingface.co/settings/tokens). For a fine-grained token, allow it to read public gated repos.
-3. Give loom the token in one of two ways:
-
-```sh
-export HF_TOKEN=hf_...   # or
-hf auth login            # saves it to ~/.cache/huggingface/token ($HF_HOME/token if set)
-```
+3. Give loom the token in one of three ways:
+   - Run `hf auth login`. loom finds the token it saves in `~/.cache/huggingface` (or `$XDG_CACHE_HOME/huggingface`).
+   - Paste it into "Hugging Face token" in Config. It's saved to `creds.json` in loom's config folder, readable only by you.
+   - Set `$LOOM_HF_TOKEN`. This overrides the other two, and Config overrides `hf auth login`.
 
 Doctor shows whether loom found a token. Without one, gated downloads are refused and public models still work.
 
+
 ## Environment
 
-| Variable           | What it does                                                                         |
-| ------------------ | ------------------------------------------------------------------------------------ |
-| `LOOM_LLAMA`       | Folder that holds `llama-server` and `llama-cli`, instead of finding them on `$PATH` |
-| `LOOM_MODELS`      | Models folder, instead of `$XDG_DATA_HOME/loom/models`                               |
-| `XDG_DATA_HOME`    | Base of the default models folder, `~/.local/share` when unset                       |
-| `XDG_CONFIG_HOME`  | Where profiles, config and key bindings live, `~/.config` when unset                 |
-| `HF_TOKEN`         | Hugging Face token, needed for gated models                                          |
-| `HF_HOME`          | Where to look for a token saved by `hf auth login`, besides `~/.cache/huggingface`   |
-| `VISUAL`, `EDITOR` | Editor that `E` opens, when Config doesn't set one                                   |
+| Variable           | What it does                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------- |
+| `LOOM_LLAMA`       | Folder that holds `llama-server` and `llama-cli`, instead of finding them on `$PATH`      |
+| `LOOM_MODELS`      | Models folder, instead of `loom/models` in the data folder (see below)                    |
+| `LOOM_HF_TOKEN`    | Hugging Face token for gated models, instead of the one in Config or from `hf auth login` |
+| `VISUAL`, `EDITOR` | Linux only: editor that `E` opens, when Config doesn't set one                            |
+
+
+## Dirs
+
+| OS            | Config, profiles, key bindings       | Models                                      |
+| ------------- | ------------------------------------ | ------------------------------------------- |
+| Linux and BSD | `$XDG_CONFIG_HOME/loom`              | `$XDG_DATA_HOME/loom/models`                |
+| macOS         | `~/Library/Application Support/loom` | `~/Library/Application Support/loom/models` |
+| Windows       | `%AppData%\loom`                     | `%LocalAppData%\loom\models`                |
+
+
+## Cross Platform
+
+Loom was written and tested on Linux.
+Mac and Windows support was implemented as best effort.

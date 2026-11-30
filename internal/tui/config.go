@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -9,11 +10,12 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"loom/internal/config"
+	"loom/internal/platform"
 )
 
 type opt struct {
 	group, label, help string
-	text               bool
+	text, secret       bool
 	empty              string
 	choices            []option
 	get                func(*config.Config) string
@@ -52,7 +54,7 @@ func options() []opt {
 	for _, l := range config.Languages {
 		langs = append(langs, option{l.Code, l.Name, ""})
 	}
-	return []opt{
+	list := []opt{
 		{group: "General", label: "Language", help: "The language of the interface. English is the only one so far.", choices: langs,
 			get: func(c *config.Config) string { return c.Language }, set: func(c *config.Config, v string) error { c.Language = v; return nil }},
 		{group: "General", label: "Editor", text: true,
@@ -71,6 +73,9 @@ func options() []opt {
 				return nil
 			}},
 
+		{group: "Network", label: "Hugging Face token", text: true, secret: true, empty: "none",
+			help: "A read token for gated models, from huggingface.co/settings/tokens. Empty uses the token from `hf auth login` when loom finds one. $LOOM_HF_TOKEN overrides both.",
+			get:  func(c *config.Config) string { return c.HFToken }, set: func(c *config.Config, v string) error { c.HFToken = strings.TrimSpace(v); return nil }},
 		number("Network", "Timeout", "How long loom waits for Hugging Face to answer, and how long a download may receive nothing before it fails. Raise it on a slow or flaky connection.", "s", 5, 600, func(c *config.Config) *int { return &c.Timeout }),
 
 		number("Colors", "Green up to", "A model fits (green) while it takes at most this share of your GPU memory. Used for every fit mark and the recommended quant. Lower it to leave more room for the context window.", "%", 1, 100, func(c *config.Config) *int { return &c.GreenPercent }),
@@ -92,6 +97,10 @@ func options() []opt {
 		columnPref("Discover columns", "discover", "likes", "Likes", "Its likes on Hugging Face."),
 		columnPref("Discover columns", "discover", "updated", "Updated", "When it was last changed. Hidden on narrow terminals anyway."),
 	}
+	if !platform.EditFlags {
+		list = slices.DeleteFunc(list, func(o opt) bool { return o.label == "Editor" })
+	}
+	return list
 }
 
 type configView struct {
@@ -127,6 +136,9 @@ func (v *configView) display(a *App, p opt) string {
 		if cur == "" {
 			return "default"
 		}
+		if p.secret {
+			return "••••" + cur[max(0, len(cur)-4):]
+		}
 		return cur
 	}
 	for _, o := range p.choices {
@@ -140,6 +152,7 @@ func (v *configView) display(a *App, p opt) string {
 func (a *App) saveConfig() {
 	a.failed(a.cfg.Save(), "Couldn't save the config")
 	a.hub.SetTimeout(a.cfg.NetTimeout())
+	a.hub.SetToken(a.cfg.HFToken)
 }
 
 func (v *configView) cycle(a *App, p opt) {
@@ -205,6 +218,10 @@ func (v *configView) update(a *App, msg tea.Msg) tea.Cmd {
 	case a.is(key, "confirm"), a.is(key, "edit") && p.text:
 		if p.text {
 			v.editing = true
+			v.input.EchoMode = textinput.EchoNormal
+			if p.secret {
+				v.input.EchoMode = textinput.EchoPassword
+			}
 			v.input.SetValue(p.get(a.cfg))
 			v.input.CursorEnd()
 			return v.input.Focus()
@@ -247,7 +264,11 @@ func (v *configView) view(a *App, w, h int) []string {
 	if v.errText != "" {
 		foot = append(foot, "", " "+sBad.Render(v.errText))
 	}
-	foot = append(foot, "  "+sDim.Render("Saved to "+home(config.Path())+" as you change it."))
+	saved := config.Path()
+	if cur.secret {
+		saved = config.CredsPath()
+	}
+	foot = append(foot, "  "+sDim.Render("Saved to "+home(saved)+" as you change it."))
 	room := max(3, h-1-len(foot))
 	return append(append([]string{""}, windowRows(rows, selRow, room, &v.off)...), foot...)
 }

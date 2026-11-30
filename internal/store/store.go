@@ -9,6 +9,7 @@ import (
 
 	"loom/internal/gguf"
 	"loom/internal/hf"
+	"loom/internal/platform"
 )
 
 type Source int
@@ -65,12 +66,7 @@ type Store struct {
 func Open() *Store {
 	root := os.Getenv("LOOM_MODELS")
 	if root == "" {
-		data := os.Getenv("XDG_DATA_HOME")
-		if data == "" {
-			home, _ := os.UserHomeDir()
-			data = filepath.Join(home, ".local", "share")
-		}
-		root = filepath.Join(data, "loom", "models")
+		root = filepath.Join(platform.DataDir(), "loom", "models")
 	}
 	return &Store{Root: root}
 }

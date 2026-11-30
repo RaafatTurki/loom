@@ -183,10 +183,10 @@ func (v *doctor) checks(a *App) []check {
 		}
 	}
 
-	if a.hub.HasToken() {
-		add(good, "Hugging Face", "token found", "")
+	if t := a.hub.Token(); t.Value != "" {
+		add(good, "Hugging Face", "token from "+t.Source, "")
 	} else {
-		add(warn, "Hugging Face", "no token", "Fine for public models. Gated ones need HF_TOKEN, or `hf auth login`.")
+		add(warn, "Hugging Face", "no token", "Fine for public models. Gated ones need a token: run `hf auth login`, set one in Config, or set $LOOM_HF_TOKEN.")
 	}
 
 	if v.known {

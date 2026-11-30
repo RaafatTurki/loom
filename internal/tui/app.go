@@ -165,6 +165,9 @@ func (a *App) hints(pairs ...string) string {
 	var parts []string
 	for i := 0; i+1 < len(pairs); i += 2 {
 		key := pairs[i]
+		if key == "" {
+			continue
+		}
 		if l := a.keys.Label(key); l != "" {
 			key = l
 		}

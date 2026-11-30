@@ -13,6 +13,7 @@ import (
 
 	"loom/internal/hw"
 	"loom/internal/llama"
+	"loom/internal/platform"
 	"loom/internal/store"
 	"loom/internal/units"
 )
@@ -156,10 +157,14 @@ func (s *sheet) hints(a *App) string {
 	if s.editing {
 		return a.hints("confirm", "accept", "back", "cancel")
 	}
-	if s.saving {
-		return a.hints("save", "save", "left", "change", "editor", "flags in editor", "reset", "defaults", "back", "discard")
+	editor := ""
+	if platform.EditFlags {
+		editor = "editor"
 	}
-	return a.hints("run", "run", "left", "change", "editor", "flags in editor", "profile", "profile", "save", "save profile", "reset", "defaults", "copy", "copy command", "back", "close")
+	if s.saving {
+		return a.hints("save", "save", "left", "change", editor, "flags in editor", "reset", "defaults", "back", "discard")
+	}
+	return a.hints("run", "run", "left", "change", editor, "flags in editor", "profile", "profile", "save", "save profile", "reset", "defaults", "copy", "copy command", "back", "close")
 }
 
 func (s *sheet) size(a *App) (int, int) { return min(a.w-8, 170), min(a.h-6, 46) }

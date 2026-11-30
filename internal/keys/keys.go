@@ -4,7 +4,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+
+	"loom/internal/platform"
 )
 
 type Action struct {
@@ -58,6 +61,12 @@ var Actions = []Action{
 	{"log-up", "Activity", "Scroll the log up", []string{"pgup", "ctrl+u"}},
 	{"log-down", "Activity", "Scroll the log down (to the end: follow)", []string{"pgdown", "ctrl+d"}},
 	{"clear", "Activity", "Clear finished items", []string{"c"}},
+}
+
+func init() {
+	if !platform.EditFlags {
+		Actions = slices.DeleteFunc(Actions, func(a Action) bool { return a.ID == "editor" })
+	}
 }
 
 type Map struct {

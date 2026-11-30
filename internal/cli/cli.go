@@ -28,7 +28,7 @@ import (
 func Main(args []string) int {
 	cfg, cerr := config.Load()
 	profiles, perr := llama.LoadProfiles()
-	st, hub, km := store.Open(), hf.New(cfg.NetTimeout()), keys.Load()
+	st, hub, km := store.Open(), hf.New(cfg.NetTimeout(), cfg.HFToken), keys.Load()
 	var warnings []string
 	for _, err := range []error{cerr, perr} {
 		if err != nil {
